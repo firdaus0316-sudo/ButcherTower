@@ -130,11 +130,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 type="button"
                 disabled={isSyncing}
                 onClick={onQuickSync}
-                title="Tarik data terbaru dari Google Sheet"
+                title="Live Sync aktif · Klik untuk tarik data terbaru dari Google Sheet"
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 transition-colors"
               >
+                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
                 <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{isSyncing ? 'Sync...' : 'Sync'}</span>
+                <span className="hidden sm:inline">{isSyncing ? 'Sync...' : 'Live Sync'}</span>
               </button>
             )}
             {hasActiveFilter && (

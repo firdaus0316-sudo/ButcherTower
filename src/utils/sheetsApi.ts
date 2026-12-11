@@ -1,6 +1,7 @@
 import type { ButcherCategory, ButcherDataset, ButcherRecord } from '../types';
 
 export const SYNC_SETTINGS_KEY = 'bw_sync_settings_v1';
+export const DEFAULT_APPS_SCRIPT_URL = String(import.meta.env.VITE_APPS_SCRIPT_URL ?? '').trim();
 
 export interface SyncSettings {
   appsScriptUrl: string;
@@ -133,17 +134,33 @@ function normalizeCategory(raw: string): ButcherCategory {
   return 'LAINNYA';
 }
 
+export function datasetSignature(ds: ButcherDataset): string {
+  let hash = 2166136261;
+  const pushStr = (s: string) => {
+    for (let i = 0; i < s.length; i++) {
+      hash ^= s.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+  };
+  pushStr(`${ds.meta.totalRecords}|${ds.meta.totalKg}|${ds.meta.minDate}|${ds.meta.maxDate}`);
+  for (const r of ds.records) {
+    pushStr(`;${r.date}|${r.category}|${r.sku}|${r.itemName}|${r.customer}|${r.totalKg}|${r.keterangan}`);
+  }
+  return `${ds.meta.totalRecords}:${ds.meta.totalKg}:${hash >>> 0}`;
+}
+
 export function loadSyncSettings(): SyncSettings {
   try {
     const raw = localStorage.getItem(SYNC_SETTINGS_KEY);
-    if (!raw) return { appsScriptUrl: '', autoSync: true };
+    if (!raw) return { appsScriptUrl: DEFAULT_APPS_SCRIPT_URL, autoSync: true };
     const parsed = JSON.parse(raw) as Partial<SyncSettings>;
+    const savedUrl = typeof parsed.appsScriptUrl === 'string' ? parsed.appsScriptUrl.trim() : '';
     return {
-      appsScriptUrl: typeof parsed.appsScriptUrl === 'string' ? parsed.appsScriptUrl.trim() : '',
+      appsScriptUrl: savedUrl || DEFAULT_APPS_SCRIPT_URL,
       autoSync: parsed.autoSync !== false,
     };
   } catch {
-    return { appsScriptUrl: '', autoSync: true };
+    return { appsScriptUrl: DEFAULT_APPS_SCRIPT_URL, autoSync: true };
   }
 }
 

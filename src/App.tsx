@@ -21,6 +21,7 @@ import type {
 import {
   appendRecordToAppsScript,
   createLocalButcherRecord,
+  datasetSignature,
   fetchDatasetFromAppsScript,
   loadSyncSettings,
   saveSyncSettings,
@@ -69,7 +70,9 @@ const DashboardShell: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const didAutoSyncRef = useRef(false);
+  const datasetRef = useRef<ButcherDataset>(dataset);
+  datasetRef.current = dataset;
+  const isSyncingRef = useRef(false);
 
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
@@ -95,49 +98,109 @@ const DashboardShell: React.FC = () => {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
 
-  const handleApplyDataset = useCallback((next: ButcherDataset, mode: DataSourceMode = 'custom') => {
-    setDataset(next);
-    setDataSourceMode(mode);
-    localStorage.setItem(CUSTOM_DATASET_KEY, JSON.stringify(next));
-    localStorage.setItem(DATA_MODE_KEY, mode);
-    setFilters((prev) => ({
-      ...prev,
-      dateRange: { start: next.meta.minDate, end: next.meta.maxDate },
-    }));
-  }, []);
-
-  const handleSyncFromSheet = useCallback(
-    async (overrideUrl?: string) => {
-      const targetUrl = (overrideUrl ?? syncSettings.appsScriptUrl).trim();
-      if (!targetUrl) {
-        setSyncError('URL Web App Apps Script belum diisi.');
-        return;
-      }
-      setIsSyncing(true);
-      setSyncError(null);
-      setSyncNotice(null);
-      try {
-        const fetched = await fetchDatasetFromAppsScript(targetUrl, dataset.meta);
-        handleApplyDataset(fetched, 'live');
-        setSyncNotice(
-          `Sinkronisasi berhasil: ${fetched.meta.totalRecords.toLocaleString('id-ID')} baris dimuat dari Google Sheet.`
-        );
-      } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Gagal sinkronisasi dengan Google Sheet.');
-      } finally {
-        setIsSyncing(false);
-      }
+  const handleApplyDataset = useCallback(
+    (
+      next: ButcherDataset,
+      mode: DataSourceMode = 'custom',
+      options?: { preserveDateFilter?: boolean }
+    ) => {
+      const prevMeta = datasetRef.current.meta;
+      setDataset(next);
+      setDataSourceMode(mode);
+      localStorage.setItem(CUSTOM_DATASET_KEY, JSON.stringify(next));
+      localStorage.setItem(DATA_MODE_KEY, mode);
+      setFilters((prev) => {
+        if (options?.preserveDateFilter) {
+          const nextStart =
+            prev.dateRange.start <= prevMeta.minDate ? next.meta.minDate : prev.dateRange.start;
+          const nextEnd =
+            prev.dateRange.end >= prevMeta.maxDate ? next.meta.maxDate : prev.dateRange.end;
+          return {
+            ...prev,
+            dateRange: {
+              start: nextStart,
+              end: nextEnd < nextStart ? nextStart : nextEnd,
+            },
+          };
+        }
+        return {
+          ...prev,
+          dateRange: { start: next.meta.minDate, end: next.meta.maxDate },
+        };
+      });
     },
-    [syncSettings.appsScriptUrl, dataset.meta, handleApplyDataset]
+    []
   );
 
-  // Auto-sync once on startup when logged in and configured
+  const handleSyncFromSheet = useCallback(
+    async (overrideUrl?: string, silent = false) => {
+      const targetUrl = (overrideUrl ?? syncSettings.appsScriptUrl).trim();
+      if (!targetUrl) {
+        if (!silent) setSyncError('URL Web App Apps Script belum diisi.');
+        return;
+      }
+      if (isSyncingRef.current) return;
+      isSyncingRef.current = true;
+      if (!silent) {
+        setIsSyncing(true);
+        setSyncError(null);
+        setSyncNotice(null);
+      }
+      try {
+        const current = datasetRef.current;
+        const fetched = await fetchDatasetFromAppsScript(targetUrl, current.meta);
+        const changed = datasetSignature(fetched) !== datasetSignature(current);
+        if (changed) {
+          handleApplyDataset(fetched, 'live', { preserveDateFilter: silent });
+          setSyncNotice(
+            `Data terbaru disinkronkan: ${fetched.meta.totalRecords.toLocaleString('id-ID')} baris dari Google Sheet.`
+          );
+        } else if (!silent) {
+          setDataSourceMode('live');
+          localStorage.setItem(DATA_MODE_KEY, 'live');
+          setSyncNotice(
+            `Data sudah paling baru (${fetched.meta.totalRecords.toLocaleString('id-ID')} baris).`
+          );
+        }
+      } catch (err) {
+        if (!silent) {
+          setSyncError(err instanceof Error ? err.message : 'Gagal sinkronisasi dengan Google Sheet.');
+        }
+      } finally {
+        isSyncingRef.current = false;
+        if (!silent) setIsSyncing(false);
+      }
+    },
+    [syncSettings.appsScriptUrl, handleApplyDataset]
+  );
+
+  // Real-time auto-sync: immediate, every 30s while visible, and on tab focus
   useEffect(() => {
-    if (!user || didAutoSyncRef.current) return;
-    if (syncSettings.autoSync && syncSettings.appsScriptUrl.trim()) {
-      didAutoSyncRef.current = true;
-      void handleSyncFromSheet(syncSettings.appsScriptUrl);
-    }
+    const url = syncSettings.appsScriptUrl.trim();
+    if (!user || !syncSettings.autoSync || !url) return;
+
+    void handleSyncFromSheet(url, true);
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void handleSyncFromSheet(url, true);
+      }
+    }, 30_000);
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void handleSyncFromSheet(url, true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+    };
   }, [user, syncSettings.autoSync, syncSettings.appsScriptUrl, handleSyncFromSheet]);
 
   const handleUpdateSyncSettings = (next: SyncSettings) => {
