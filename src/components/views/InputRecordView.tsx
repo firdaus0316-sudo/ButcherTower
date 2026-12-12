@@ -8,6 +8,7 @@ import {
   formatKg,
 } from '../../utils/formatters';
 import type { NewButcherRecordInput } from '../../utils/sheetsApi';
+import { SingleDatePicker } from '../SingleDatePicker';
 
 interface InputRecordViewProps {
   dataset: ButcherDataset;
@@ -170,14 +171,7 @@ export const InputRecordView: React.FC<InputRecordViewProps> = ({
               <label htmlFor="input-date" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Tanggal
               </label>
-              <input
-                id="input-date"
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-400"
-              />
+              <SingleDatePicker id="input-date" value={date} onChange={setDate} />
             </div>
 
             <div>
