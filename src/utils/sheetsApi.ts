@@ -1,7 +1,10 @@
 import type { ButcherCategory, ButcherDataset, ButcherRecord } from '../types';
 
 export const SYNC_SETTINGS_KEY = 'bw_sync_settings_v1';
-export const DEFAULT_APPS_SCRIPT_URL = String(import.meta.env.VITE_APPS_SCRIPT_URL ?? '').trim();
+export const DEFAULT_APPS_SCRIPT_URL = String(
+  import.meta.env.VITE_APPS_SCRIPT_URL ??
+    'https://script.google.com/macros/s/AKfycbzSSSirsYW8iJYH7VUySOk4usWkrYw5DMh08pgW3yWScetmrG5UFf9R4c887kb6kQZnhA/exec'
+).trim();
 
 export interface SyncSettings {
   appsScriptUrl: string;

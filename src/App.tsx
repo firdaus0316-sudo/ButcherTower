@@ -174,7 +174,7 @@ const DashboardShell: React.FC = () => {
     [syncSettings.appsScriptUrl, handleApplyDataset]
   );
 
-  // Real-time auto-sync: immediate, every 30s while visible, and on tab focus
+  // Real-time auto-sync: immediate, every 15s while visible, and on tab focus
   useEffect(() => {
     const url = syncSettings.appsScriptUrl.trim();
     if (!user || !syncSettings.autoSync || !url) return;
@@ -185,7 +185,7 @@ const DashboardShell: React.FC = () => {
       if (document.visibilityState === 'visible') {
         void handleSyncFromSheet(url, true);
       }
-    }, 30_000);
+    }, 15_000);
 
     const handleResume = () => {
       if (document.visibilityState === 'visible') {
