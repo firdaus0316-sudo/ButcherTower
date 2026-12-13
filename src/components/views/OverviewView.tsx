@@ -86,6 +86,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       (cat) => `${cat} ${formatKg(catKg[cat] / denom, 0)}`
     );
 
+    const categoryShares = CATEGORY_ORDER.filter((cat) => catKg[cat] > 0).map((cat) => ({
+      category: cat,
+      kg: catKg[cat],
+      pct: totalKg > 0 ? (catKg[cat] / totalKg) * 100 : 0,
+      color: CATEGORY_COLORS[cat],
+    }));
+
     return {
       totalKg,
       totalOrders: records.length,
@@ -101,6 +108,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       avgItemsPerMonth: monthCount > 0 ? sumItemsAcrossMonths / denom : 0,
       processAvgSummary:
         processAvgParts.length > 0 ? `${processAvgParts.join(' · ')} kg/bln` : '-',
+      categoryShares,
     };
   }, [records]);
 
@@ -170,43 +178,76 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* KPI Grid — Natural Enterprise Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        {kpiCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-xl bg-white dark:bg-[#181A1F] border border-zinc-200 dark:border-zinc-800 p-4 sm:p-5 shadow-sm flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    {card.label}
-                  </span>
-                  <Icon className="h-4 w-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
-                </div>
-                <div className="mt-2.5 text-lg xl:text-xl font-semibold text-zinc-900 dark:text-white tabular-nums break-words">
-                  {card.value}
-                </div>
-                <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                  {card.sub}
-                </div>
-              </div>
-
-              <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-1">
-                <div className="text-[11px] leading-snug font-medium text-zinc-600 dark:text-zinc-300 tabular-nums">
-                  {card.monthlyNote}
-                </div>
-                {card.monthlyExtra && (
-                  <div className="text-[10px] leading-snug text-zinc-400 dark:text-zinc-500 tabular-nums">
-                    {card.monthlyExtra}
+      {/* KPI Grid — Natural Enterprise Cards + Small Category Share Row */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          {kpiCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={card.label}
+                className="rounded-xl bg-white dark:bg-[#181A1F] border border-zinc-200 dark:border-zinc-800 p-4 sm:p-5 shadow-sm flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                      {card.label}
+                    </span>
+                    <Icon className="h-4 w-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
                   </div>
-                )}
+                  <div className="mt-2.5 text-lg xl:text-xl font-semibold text-zinc-900 dark:text-white tabular-nums break-words">
+                    {card.value}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    {card.sub}
+                  </div>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-1">
+                  <div className="text-[11px] leading-snug font-medium text-zinc-600 dark:text-zinc-300 tabular-nums">
+                    {card.monthlyNote}
+                  </div>
+                  {card.monthlyExtra && (
+                    <div className="text-[10px] leading-snug text-zinc-400 dark:text-zinc-500 tabular-nums">
+                      {card.monthlyExtra}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+
+        {kpis.categoryShares.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+            <span className="font-medium text-zinc-400 dark:text-zinc-500">
+              Persentase terhadap Total Volume:
+            </span>
+            {kpis.categoryShares.map((item) => (
+              <button
+                key={item.category}
+                type="button"
+                onClick={() => onToggleCategory(item.category)}
+                title={`Filter kategori ${item.category}`}
+                className="inline-flex items-center gap-1.5 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+              >
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                  {item.category}
+                </span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {formatKg(item.pct, 1)}%
+                </span>
+                <span className="text-zinc-400 dark:text-zinc-500">
+                  ({formatKg(item.kg, 1)} kg)
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Month-over-Month Comparison */}
